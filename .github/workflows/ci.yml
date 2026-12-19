@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
   pull_request:
+  schedule:
+    - cron: "17 */6 * * *"   # health check every 6 hours (UTC)
+  workflow_dispatch:
 
 jobs:
   test:
