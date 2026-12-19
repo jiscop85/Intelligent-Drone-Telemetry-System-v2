@@ -4,21 +4,35 @@ Live numeric status cards, historical charts, interactive map, anomaly detection
 """
 
 import json
+import os
+import sys
 from dataclasses import asdict
+from pathlib import Path
+
+# allow `python dashboard/app.py` from any cwd: expose analytics/ and telemetry_store
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import paho.mqtt.client as mqtt
 import pyqtgraph as pg
-from PyQt6.QtCore import QObject, QThread, QTimer, Qt, pyqtSignal
-from PyQt6.QtWidgets import (
-    QApplication, QGridLayout, QHBoxLayout, QLabel, QMainWindow,
-    QPushButton, QVBoxLayout, QWidget, QFileDialog
-)
-from PyQt6.QtWebEngineWidgets import QWebEngineView
-
-from telemetry_store import TelemetryStore, TelemetrySample
 from analytics.anomaly_detector import AnomalyDetector
+from PyQt6.QtCore import QObject, Qt, QThread, QTimer, pyqtSignal
+from PyQt6.QtWebEngineWidgets import QWebEngineView
+from PyQt6.QtWidgets import (
+    QApplication,
+    QFileDialog,
+    QGridLayout,
+    QHBoxLayout,
+    QLabel,
+    QMainWindow,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
+)
+from telemetry_store import TelemetrySample, TelemetryStore
 
-BROKER = "localhost"
+BROKER = os.environ.get("MQTT_HOST", "localhost")
+PORT = int(os.environ.get("MQTT_PORT", "1883"))
 TOPIC = "drone/telemetry"
 
 class MqttWorker(QObject):
@@ -35,7 +49,7 @@ class MqttWorker(QObject):
     def start(self):
         self.client.on_connect = self.on_connect
         self.client.on_message = self.on_message
-        self.client.connect(BROKER, 1883, 60)
+        self.client.connect(BROKER, PORT, 60)
         self.client.loop_forever()
 
     def on_connect(self, client, userdata, flags, reason_code, properties):
@@ -159,41 +173,7 @@ class MainWindow(QMainWindow):
         self.map_view.setHtml(html)
 
     def on_sample(self, raw: dict):
-        gps = raw.get("gps", {})
-        alt = raw.get("altitude_m", {})
-        bat = raw.get("battery", {})
-        imu = raw.get("imu", {})
-        vel = raw.get("velocity_ned", {})
-        wind = raw.get("wind", {})
-        state = raw.get("state", {})
-
-        sample = TelemetrySample(
-            ts_ms=raw.get("ts_ms", 0),
-            flight_id=raw.get("flight_id", "flight_001"),
-            lat=gps.get("lat"),
-            lon=gps.get("lon"),
-            abs_alt_m=alt.get("absolute"),
-            rel_alt_m=alt.get("relative"),
-            battery_v=bat.get("voltage_v"),
-            battery_pct=bat.get("percent"),
-            ax=imu.get("ax"),
-            ay=imu.get("ay"),
-            az=imu.get("az"),
-            gx=imu.get("gx"),
-            gy=imu.get("gy"),
-            gz=imu.get("gz"),
-            temp_c=imu.get("temperature_c"),
-            vn=vel.get("north_m_s"),
-            ve=vel.get("east_m_s"),
-            vd=vel.get("down_m_s"),
-            ground_speed_mps=vel.get("ground_speed_mps"),
-            wind_n=wind.get("north_m_s"),
-            wind_e=wind.get("east_m_s"),
-            wind_d=wind.get("down_m_s"),
-            wind_speed_mps=wind.get("speed_mps"),
-            armed=state.get("armed"),
-            in_air=state.get("in_air"),
-        )
+        sample = TelemetrySample.from_message(raw)
 
         sample.anomaly = self.detector.score(asdict(sample))
         self.store.add(sample)

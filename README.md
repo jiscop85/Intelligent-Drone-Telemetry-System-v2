@@ -4,6 +4,54 @@
 
 A modular, thread-safe, data-schema driven platform for autonomous drone operations monitoring with support for MAVSDK, MQTT, ROS2, and live video overlay.
 
+## Project Status
+
+[![CI](https://github.com/jiscop85/Intelligent-Drone-Telemetry-System-v2/actions/workflows/ci.yml/badge.svg)](https://github.com/jiscop85/Intelligent-Drone-Telemetry-System-v2/actions/workflows/ci.yml)
+
+| Component | State |
+|---|---|
+| Flight simulator (`simulator/`) | Working, unit-tested. Same MQTT JSON schema as the collector; no drone or PX4 needed |
+| Anomaly detection (`analytics/`) | Working, unit-tested. Operating envelope + IsolationForest (see below) |
+| Telemetry store, CSV/GeoJSON export | Working, unit-tested (`dashboard/telemetry_store.py`) |
+| PyQt6 dashboard | Implemented; needs a display (not run in CI) |
+| ROS2 bridge, video overlay | Implemented; need ROS2 / a camera (not run in CI) |
+| **C++ MAVSDK collector** | **Not in this repository yet.** Sections and scripts that mention `cpp_collector/` describe the planned component. Use the simulator meanwhile |
+
+### Run it without hardware
+
+```bash
+docker compose up -d mosquitto            # or any MQTT broker on localhost:1883
+pip install -r requirements.txt
+
+# 1. generate known-good flights and train the detector (run all commands from the repo root)
+python drone_telemetry_system/simulator/simulator.py --csv data/train.csv --duration 600 --flights 5
+python drone_telemetry_system/analytics/train_model.py data/train.csv
+
+# 2. stream telemetry (2% injected faults) and open the dashboard
+python drone_telemetry_system/simulator/simulator.py --anomaly-rate 0.02 &
+pip install -r drone_telemetry_system/dashboard/requirements.txt
+python drone_telemetry_system/dashboard/app.py
+```
+
+Broker address: set `MQTT_HOST` / `MQTT_PORT` (simulator, dashboard, ROS2 bridge, overlay).
+
+### Anomaly detection
+
+`IsolationForest` alone cannot flag a single value far outside the training range (for example a 90 C
+IMU temperature), because its splits stay inside the data range. The detector therefore also stores
+a per-feature operating envelope (training min/max + 25% margin) and reports `anomaly` when a sample
+leaves it. Train on **varied known-good flights**: values outside what you trained on are flagged.
+
+### Development
+
+```bash
+pip install -r requirements-dev.txt
+ruff check . && pytest -q
+```
+
+> Security: `config/mosquitto.conf` allows anonymous clients and `docker-compose.yml` ships default
+> passwords for the optional services. These are development defaults; change them before exposing anything.
+
 ## Architecture Overview
 
 ```

@@ -4,12 +4,15 @@ Bridges MQTT telemetry data to ROS2 topics for robotics system integration
 """
 
 import json
+import os
+
 import paho.mqtt.client as mqtt
 import rclpy
-from rclpy.node import Node
-from std_msgs.msg import String
-from sensor_msgs.msg import NavSatFix
 from geometry_msgs.msg import TwistStamped
+from rclpy.node import Node
+from sensor_msgs.msg import NavSatFix
+from std_msgs.msg import String
+
 
 class TelemetryBridge(Node):
     def __init__(self):
@@ -21,7 +24,7 @@ class TelemetryBridge(Node):
         self.client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id="ros2_bridge")
         self.client.on_connect = self.on_connect
         self.client.on_message = self.on_message
-        self.client.connect("localhost", 1883, 60)
+        self.client.connect(os.environ.get("MQTT_HOST", "localhost"), int(os.environ.get("MQTT_PORT", "1883")), 60)
         self.client.loop_start()
 
     def on_connect(self, client, userdata, flags, reason_code, properties):

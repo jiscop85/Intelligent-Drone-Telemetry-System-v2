@@ -1,0 +1,27 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+
+# Runtime data, models, logs, builds
+data/*
+!data/models/
+data/models/*
+!data/models/.gitkeep
+*.joblib
+*.db
+logs/
+build/
+drone_telemetry_system/cpp_collector/build/
+
+# Secrets & local config
+.env
+.env.*
+!.env.example
+
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

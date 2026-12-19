@@ -4,6 +4,8 @@ Displays drone telemetry as overlay on video feed - cockpit-style camera view
 """
 
 import json
+import os
+
 import cv2
 import paho.mqtt.client as mqtt
 
@@ -18,7 +20,7 @@ def on_message(client, userdata, msg):
 
 client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id="overlay")
 client.on_message = on_message
-client.connect("localhost", 1883, 60)
+client.connect(os.environ.get("MQTT_HOST", "localhost"), int(os.environ.get("MQTT_PORT", "1883")), 60)
 client.subscribe("drone/telemetry", qos=1)
 client.loop_start()
 
